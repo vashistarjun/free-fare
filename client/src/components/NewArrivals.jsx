@@ -10,7 +10,7 @@ export default function NewArrivals({ searchQuery }) {
   useEffect(() => {
     const fetchItems = async () => {
       try {
-        const res = await api.get("/items/new-arrivals"); // Fetch all items
+        const res = await api.get("/items/new-arrivals");
         setItems(res.data);
         setLoading(false);
       } catch (err) {
@@ -26,6 +26,7 @@ export default function NewArrivals({ searchQuery }) {
       alert("Please login to request this item!");
       return;
     }
+    // TODO: handle request logic here
   };
 
   // Filter items dynamically based on searchQuery
@@ -48,7 +49,10 @@ export default function NewArrivals({ searchQuery }) {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         {filteredItems.map((item) => (
-          <div key={item._id} className="bg-gray-800 rounded-lg shadow hover:shadow-md overflow-hidden flex flex-col">
+          <div
+            key={item._id}
+            className="bg-gray-800 rounded-lg shadow hover:shadow-md overflow-hidden flex flex-col"
+          >
             <div className="relative">
               <img
                 src={item.images[0] || "/placeholder.png"}
@@ -57,17 +61,19 @@ export default function NewArrivals({ searchQuery }) {
               />
               <span
                 className={`absolute top-2 left-2 px-2 py-1 text-sm font-semibold rounded ${
-                  item.price === 0 ? "bg-green-500 text-white" : "bg-yellow-500 text-white"
+                  item.price === "0" ? "bg-green-500 text-white" : "bg-yellow-500 text-white"
                 }`}
               >
-                {item.price === 0 ? "Free" : `$${item.price}`}
+                {item.price === "0" ? "Free" : `$${item.price}`}
               </span>
             </div>
 
             <div className="p-4 flex-1 flex flex-col justify-between">
               <div>
                 <h3 className="text-lg font-bold text-white">{item.name}</h3>
-                <p className="text-gray-300 mt-1 text-sm line-clamp-3">{item.description}</p>
+                <p className="text-gray-300 mt-1 text-sm line-clamp-3">
+                  {item.description}
+                </p>
               </div>
 
               <div className="mt-4 flex justify-between items-center text-gray-400 text-sm">
@@ -80,7 +86,7 @@ export default function NewArrivals({ searchQuery }) {
                   onClick={() => handleRequest(item)}
                   className="bg-green-500 text-white px-3 py-1 rounded hover:bg-green-600 text-sm"
                 >
-                  {item.price === 0 ? "Request Item" : "View Details"}
+                  {item.price === "0" ? "Request Item" : "View Details"}
                 </button>
               </div>
             </div>
@@ -88,10 +94,13 @@ export default function NewArrivals({ searchQuery }) {
         ))}
       </div>
 
-     {/* View all button */}
+      {/* View all button */}
       <div className="text-center mt-8">
-       <a href="/items" className="bg-gray-800 text-white px-6 py-2 rounded hover:bg-gray-700">
-           View All Items
+        <a
+          href="/items"
+          className="bg-gray-800 text-white px-6 py-2 rounded hover:bg-gray-700"
+        >
+          View All Items
         </a>
       </div>
     </section>
