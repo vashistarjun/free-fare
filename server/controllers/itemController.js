@@ -1,0 +1,123 @@
+const Item = require("../models/Item");
+
+exports.createItem = async (req, res, next) => {
+  try {
+    const images = req.files ? req.files.map(file => file.filename) : [];
+    const { name, category, type, price, location, description } = req.body;
+
+    // Validate required fields
+    if (!name || !category) {
+      return res.status(400).json({ message: "Name and category are required" });
+    }
+
+    const item = await Item.create({
+      name,
+      category,
+      type,
+      price: type === "paid" ? price : "0",
+      location,
+      description,
+      images,
+      user: req.user._id,
+    });
+
+    res.status(201).json(item);
+  } catch (err) {
+    next(err);
+  }
+};
+
+
+exports.getItems = async (req, res, next) => {
+  try {
+    const items = await Item.find().populate("user", "name email");
+    res.json(items);
+  } catch (err) {
+    next(err);
+  }
+};
+exports.getItem = async (req, res, next) => {
+  try {
+    const item = await Item.findById(req.params.id).populate("user", "name email");
+    if (!item) return res.status(404).json({ message: "Item not found" });
+    res.json(item);
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.updateItemStatus = async (req, res, next) => {
+  try {
+    const { id } = req.params; 
+    const { status } = req.body; 
+    const item = await Item.findByIdAndUpdate(id, { status }, { new: true });
+    res.json(item);
+  } catch (err) {
+    next(err);
+  }
+};
+exports.deleteItem = async (req, res) => {
+  const item = await Item.findById(req.params.id);
+  if (!item) throw new Error("Item not found");
+  if (item.user.toString() !== req.user._id.toString() && req.user.role !== "admin")
+    throw new Error("Not authorized");
+
+  await item.deleteOne();
+  res.json({ message: "Item deleted" });
+};
+
+exports.getMyItems = async (req, res) => {
+  const items = await Item.find({ user: req.user._id });
+  res.json(items);
+};
+exports.filterItems = async (req, res) => {
+  const { name,category, type, location } = req.query;
+  let query = {};
+  if (name) query.name = { $regex: name, $options: "i" };
+  if (category) query.category = category;
+  if (type) {
+    const typesArray = type.split(",");
+    query.type = { $in: typesArray.map(t => t.trim().toLowerCase()) };
+  }
+  if (location) query.location = { $regex: location, $options: "i" };
+  const items = await Item.find(query).populate('user', 'name');
+  res.json(items);
+};
+exports.updateItemDetails = async (req, res, next) => {
+  try {
+    const item = await Item.findById(req.params.id);
+    if (!item) return res.status(404).json({ message: "Item not found" });
+
+    if (item.user.toString() !== req.user._id.toString() && req.user.role !== "admin") {
+      return res.status(403).json({ message: "Not authorized to update this item" });
+    }
+
+    if (item.status === "approved" && req.user.role !== "admin") {
+      return res.status(400).json({ message: "Cannot update item after approval" });
+    }
+
+    const allowedUpdates = ["name", "description", "category", "type", "price", "location", "images"];
+    allowedUpdates.forEach(field => {
+      if (req.body[field] !== undefined) {
+        item[field] = req.body[field];
+      }
+    });
+    await item.save();
+    res.json(item);
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.getNewArrivals = async (req, res, next) => {
+  try {
+    const items = await Item.find({ status: "approved" })
+      .sort({ createdAt: -1 })
+      .limit(4)
+      .populate("user", "name email");
+
+    res.json(items);
+  } catch (err) {
+    next(err);
+  }
+};
