@@ -1,11 +1,16 @@
 const Request = require("../models/Request");
 const Item = require("../models/Item");
+const mongoose = require("mongoose");
+const { delByPattern } = require('../utils/cacheUtils');
 
 exports.createRequest = async (req, res, next) => {
   try {
     const { itemId } = req.body;
     const item = await Item.findById(itemId);
     if (!item) return res.status(404).json({ message: "Item not found" });
+    if (item.user._id.toString() === req.user._id.toString()) {
+      return res.status(400).json({ message: "You cannot request your own item" });
+    }
     if (item.status !== "approved") {
       return res.status(400).json({ message: "Item is not yet verified/approved by admin" });
     }
@@ -25,6 +30,10 @@ exports.createRequest = async (req, res, next) => {
       item: itemId,
       requester: req.user._id,
     });
+    delByPattern('cache:GET:/api/requests*').catch(()=>{});
+    delByPattern('cache:GET:/api/requests/my*').catch(()=>{});
+    delByPattern('cache:GET:/api/requests/received*').catch(()=>{});
+    delByPattern(`cache:GET:/api/items/${itemId}`).catch(()=>{});
 
     res.status(201).json(request);
   } catch (err) {
@@ -33,32 +42,57 @@ exports.createRequest = async (req, res, next) => {
 };
 
 exports.updateRequest = async (req, res, next) => {
+  const session = await mongoose.startSession();
+  session.startTransaction();
   try {
     const { id } = req.params;
     const { status } = req.body;
-    const request = await Request.findById(id).populate("item");
-    if (!request) return res.status(404).json({ message: "Request not found" });
+    const request = await Request.findById(id).populate("item").session(session);
+    if (!request){
+      await session.abortTransaction();
+      return res.status(404).json({ message: "Request not found" });
+    }
 
     if (req.user.role !== "admin" && request.item.user.toString() !== req.user._id.toString()) {
+      await session.abortTransaction();
       return res.status(403).json({ message: "Not authorized to update this request" });
     }
-     if (status === "approved" && request.item.taken) {
-      return res.status(400).json({ message: "Item is already taken" });
-    }
-    request.status = status;
-    if (status === "approved") {
-    request.item.taken = true;
-    await request.item.save();
-    await Request.updateMany(
-        { item: request.item._id, _id: { $ne: request._id }, status: "pending" },
-        { status: "rejected" }
+     if (status === "approved") {
+      // try to set taken only if not already taken (atomic)
+      const updatedItem = await Item.findOneAndUpdate(
+        { _id: request.item._id, taken: false },
+        { $set: { taken: true } },
+        { new: true, session }
       );
+      if (!updatedItem) {
+        await session.abortTransaction();
+        return res.status(400).json({ message: "Item is already taken" });
+      }
+
+      request.status = "approved";
+      await request.save({ session });
+
+      await Request.updateMany(
+        { item: request.item._id, _id: { $ne: request._id }, status: "pending" },
+        { $set: { status: "rejected" } },
+        { session }
+      );
+    } else {
+      request.status = status;
+      await request.save({ session });
     }
 
-    await request.save();
-
-    res.json(request);
+    await session.commitTransaction();
+    session.endSession();
+    // populate for response
+    const populated = await Request.findById(request._id).populate({
+      path: 'item',
+      populate: { path: 'user', select: 'name' }
+    }).populate('requester', 'name');
+    res.json(populated);
   } catch (err) {
+    await session.abortTransaction();
+    session.endSession();
     next(err);
   }
 };
@@ -66,7 +100,7 @@ exports.getMyRequests = async (req, res) => {
   const requests = await Request.find({ requester: req.user._id })
     .populate({
       path: "item",
-      populate: { path: "user", select: "name" }, // populate owner's name
+      populate: { path: "user", select: "name" }, 
     })
     .populate("requester", "name");
   res.json(requests);
@@ -76,7 +110,7 @@ exports.getReceivedRequests = async (req, res) => {
   const requests = await Request.find()
     .populate({
       path: "item",
-      populate: { path: "user", select: "name" }, // populate owner's name
+      populate: { path: "user", select: "name" }, 
     })
     .populate("requester", "name");
 

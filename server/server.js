@@ -3,16 +3,22 @@ const dotenv = require("dotenv");
 const cors = require("cors");
 const connectDB = require("./config/db");
 const { errorHandler } = require("./middlewares/errorMiddleware");
+const { apiLimiter } = require("./middlewares/rateMiddleware");
+const { connectRedis } = require('./utils/redisClient');
 
 dotenv.config();
 connectDB();
-
+connectRedis().catch(err => {
+  console.error('Failed to connect to Redis', err);
+});
 const app = express();
 app.use(express.json());
 app.use(cors({
   origin: "http://localhost:5173",
   credentials: true, 
 }));
+
+app.use(apiLimiter);
 app.use("/uploads", express.static("uploads"));
 app.use("/api", require("./routes/publicRoutes"));
 app.use("/api/auth", require("./routes/authRoutes"));

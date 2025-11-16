@@ -1,4 +1,8 @@
 const Item = require("../models/Item");
+const fs = require("fs");
+const path = require("path");
+const Request = require("../models/Request");
+const { delByPattern } = require('../utils/cacheUtils');
 const formatItemImages = (item, req) => {
   return {
     ...item._doc,
@@ -78,6 +82,11 @@ exports.createItem = async (req, res, next) => {
       images,
       user: req.user._id,
     });
+    const { delByPattern } = require('../utils/cacheUtils');
+// ... inside createItem, after item creation:
+    delByPattern('cache:GET:/api/items*').catch(()=>{});
+    delByPattern('cache:GET:/api/items/new-arrivals*').catch(()=>{});
+    delByPattern('cache:GET:/api/admin/stats*').catch(()=>{});
 
     res.status(201).json(item);
   } catch (err) {
@@ -103,12 +112,31 @@ exports.deleteItem = async (req, res) => {
   if (item.user.toString() !== req.user._id.toString() && req.user.role !== "admin")
     throw new Error("Not authorized");
 
-  await item.deleteOne();
+  for (const img of item.images) {
+      const filePath = path.join(__dirname, '..', 'uploads', img);
+      fs.unlink(filePath, (err) => { /* optionally log err */ });
+    }
+
+    // delete the item
+    await item.deleteOne();
+    delByPattern(`cache:GET:/api/items/${req.params.id}`).catch(()=>{});
+    delByPattern('cache:GET:/api/items*').catch(()=>{});
+    delByPattern('cache:GET:/api/admin/stats*').catch(()=>{});
+    // optionally delete related requests
+    await Request.deleteMany({ item: req.params.id });
+    delByPattern('cache:GET:/api/requests*').catch(()=>{});
   res.json({ message: "Item deleted" });
 };
 
 
-
+exports.getPendingItems = async (req, res, next) => {
+  try {
+    const pendingItems = await Item.find({ status: 'pending' }).populate('user', 'name email');
+    res.json(pendingItems);
+  } catch (err) {
+    next(err);
+  }
+};
 exports.updateItemDetails = async (req, res, next) => {
   try {
     const item = await Item.findById(req.params.id);

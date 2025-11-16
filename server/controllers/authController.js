@@ -15,7 +15,7 @@ exports.register = async (req, res, next) => {
       _id: user._id,
       name: user.name,
       email: user.email,
-      role: user.role,
+      role: user.role||"user",
       token: generateToken(user._id, user.role),
     });
   } catch (err) {

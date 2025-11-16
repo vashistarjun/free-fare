@@ -1,19 +1,22 @@
 const express = require("express");
-const { createItem, getItems,getNewArrivals, updateItemStatus,filterItems,getItem,getMyItems,updateItemDetails,deleteItem } = require("../controllers/itemController");
+const { createItem, getItems,getNewArrivals, updateItemStatus,filterItems,getItem,getMyItems,updateItemDetails,deleteItem,getPendingItems } = require("../controllers/itemController");
 const { protect, adminOnly } = require("../middlewares/authMiddleware");
+const { apiLimiter } = require("../middlewares/rateMiddleware");
+const { debounceRequests } = require("../middlewares/debounceMiddleware");
+const cache = require('../middlewares/cacheMiddleware');
 const router = express.Router();
 const multer = require("multer");
 const path = require("path");
 const Item = require("../models/Item");
-// Configure storage
+
 const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, "uploads/"), // create 'uploads' folder in root
+  destination: (req, file, cb) => cb(null, "uploads/"), 
   filename: (req, file, cb) => {
     cb(null, Date.now() + "-" + file.originalname);
   },
 });
 
-// Accept only images
+
 const fileFilter = (req, file, cb) => {
   const allowedTypes = ["image/jpeg", "image/png", "image/jpg"];
   if (allowedTypes.includes(file.mimetype)) cb(null, true);
@@ -22,8 +25,7 @@ const fileFilter = (req, file, cb) => {
 
 const upload = multer({ storage, fileFilter });
 
-// Updated route
-// routes/items.js
+
 router.get("/pending", protect, adminOnly, async (req, res) => {
   try {
     const pendingItems = await Item.find({ status: "pending" }).populate("user", "name email");
@@ -34,11 +36,12 @@ router.get("/pending", protect, adminOnly, async (req, res) => {
   }
 });
 
-router.post("/", protect, upload.array("images"), createItem);
-router.get("/", getItems);
-router.get("/filter", filterItems);
-router.get("/new-arrivals", getNewArrivals);
-router.get("/my", protect, getMyItems);
+router.post("/", protect, apiLimiter,debounceRequests(3000),upload.array("images"), createItem);
+router.get("/",cache(15), getItems);
+router.get("/filter", cache(20),filterItems);
+router.get("/new-arrivals", cache(20),getNewArrivals);
+router.get("/my", protect,cache(30), getMyItems);
+router.get('/pending', protect, adminOnly, getPendingItems);
 router.get("/:id", getItem);
 router.put("/:id", protect, updateItemDetails);
 router.delete("/:id", protect, deleteItem);
