@@ -37,6 +37,7 @@ exports.createRequest = async (req, res, next) => {
 
     res.status(201).json(request);
   } catch (err) {
+    console.error(err);
     next(err);
   }
 };
@@ -91,6 +92,7 @@ exports.updateRequest = async (req, res, next) => {
     }).populate('requester', 'name');
     res.json(populated);
   } catch (err) {
+    console.error(err);
     await session.abortTransaction();
     session.endSession();
     next(err);

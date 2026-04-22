@@ -5,6 +5,11 @@ const connectDB = require("./config/db");
 const { errorHandler } = require("./middlewares/errorMiddleware");
 const { apiLimiter } = require("./middlewares/rateMiddleware");
 const { connectRedis } = require('./utils/redisClient');
+const redis = require("redis");
+const client = redis.createClient();
+client.connect();
+
+
 
 dotenv.config();
 connectDB();

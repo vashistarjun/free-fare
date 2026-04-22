@@ -19,6 +19,7 @@ exports.register = async (req, res, next) => {
       token: generateToken(user._id, user.role),
     });
   } catch (err) {
+    console.error(err);
     next(err);
   }
 };
@@ -40,6 +41,7 @@ exports.login = async (req, res, next) => {
       token: generateToken(user._id, user.role),
     });
   } catch (err) {
+    console.error(err);
     next(err);
   }
 };

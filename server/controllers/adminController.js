@@ -3,12 +3,17 @@ const Item = require("../models/Item");
 const Request = require("../models/Request");
 
 exports.getStats = async (req, res) => {
-  const totalUsers = await User.countDocuments();
-  const totalItems = await Item.countDocuments();
-  const totalRequests = await Request.countDocuments();
-  const pendingItems = await Item.countDocuments({ status: "pending" });
+  try {
+    const totalUsers = await User.countDocuments();
+    const totalItems = await Item.countDocuments();
+    const totalRequests = await Request.countDocuments();
+    const pendingItems = await Item.countDocuments({ status: "pending" });
 
-  res.json({ totalUsers, totalItems, totalRequests, pendingItems });
+    res.json({ totalUsers, totalItems, totalRequests, pendingItems });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to fetch stats" });
+  }
 };
 exports.getPublicStats = async (req, res) => {
   try {

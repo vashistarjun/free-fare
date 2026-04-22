@@ -2,3 +2,5 @@
 utils/*
 node_modules/
 uploads/
+readme.md
+SERVER_ARCHITECTURE.txt

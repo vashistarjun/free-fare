@@ -3,6 +3,19 @@ const fs = require("fs");
 const path = require("path");
 const Request = require("../models/Request");
 const { delByPattern } = require('../utils/cacheUtils');
+const client = require("../config/redis");
+
+
+exports.getAllItems = async (req, res) => {
+    const items = await Item.find();
+
+    await client.set(req.originalUrl, JSON.stringify(items), {
+        EX: 60 // 1 minute cache
+    });
+
+    res.json(items);
+};
+
 const formatItemImages = (item, req) => {
   return {
     ...item._doc,
@@ -15,6 +28,7 @@ exports.getItems = async (req, res, next) => {
     const items = await Item.find().populate("user", "name email");
     res.json(items.map(item => formatItemImages(item, req)));
   } catch (err) {
+    console.error(err);
     next(err);
   }
 };
@@ -25,6 +39,7 @@ exports.getItem = async (req, res, next) => {
     if (!item) return res.status(404).json({ message: "Item not found" });
     res.json(formatItemImages(item, req));
   } catch (err) {
+    console.error(err);
     next(err);
   }
 };
@@ -58,6 +73,7 @@ exports.getNewArrivals = async (req, res, next) => {
 
     res.json(items.map(item => formatItemImages(item, req)));
   } catch (err) {
+    console.error(err);
     next(err);
   }
 };
@@ -90,6 +106,7 @@ exports.createItem = async (req, res, next) => {
 
     res.status(201).json(item);
   } catch (err) {
+    console.error(err);
     next(err);
   }
 };
@@ -103,6 +120,7 @@ exports.updateItemStatus = async (req, res, next) => {
     const item = await Item.findByIdAndUpdate(id, { status }, { new: true });
     res.json(item);
   } catch (err) {
+    console.error(err);
     next(err);
   }
 };
@@ -134,6 +152,7 @@ exports.getPendingItems = async (req, res, next) => {
     const pendingItems = await Item.find({ status: 'pending' }).populate('user', 'name email');
     res.json(pendingItems);
   } catch (err) {
+    console.error(err);
     next(err);
   }
 };
@@ -159,6 +178,7 @@ exports.updateItemDetails = async (req, res, next) => {
     await item.save();
     res.json(item);
   } catch (err) {
+    console.error(err);
     next(err);
   }
 };

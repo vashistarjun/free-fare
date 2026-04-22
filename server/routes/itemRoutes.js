@@ -9,12 +9,19 @@ const multer = require("multer");
 const path = require("path");
 const Item = require("../models/Item");
 
+
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, "uploads/"), 
   filename: (req, file, cb) => {
     cb(null, Date.now() + "-" + file.originalname);
   },
 });
+
+
+const { getAllItems } = require("../controllers/itemController");
+const cacheMiddleware = require("../middlewares/cacheMiddleware");
+
+router.get("/", cacheMiddleware, getAllItems);
 
 
 const fileFilter = (req, file, cb) => {

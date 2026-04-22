@@ -113,18 +113,32 @@ export const AuthProvider = ({ children }) => {
 
       return userData;
     } catch (err) {
-      throw new Error("Login failed");
+      const message = err.response?.data?.message || err.message || "Login failed";
+      throw new Error(message);
     }
   };
 
   const signup = async (name, email, password) => {
-    const res = await api.post("/auth/register", { name, email, password });
-    const { token, ...userData } = res.data;
+    try {
+      const res = await api.post("/auth/register", { name, email, password });
+      const { token, ...userData } = res.data;
 
-    localStorage.setItem("token", token);
-    api.defaults.headers.common["Authorization"] = `Bearer ${token}`;
+      localStorage.setItem("token", token);
+      api.defaults.headers.common["Authorization"] = `Bearer ${token}`;
 
-    setUser(userData);
+      setUser(userData);
+      return userData;
+    } catch (err) {
+      const errorData = err.response?.data;
+      const message =
+        errorData?.message ||
+        (Array.isArray(errorData?.errors)
+          ? errorData.errors.map((e) => e.msg).join(", ")
+          : null) ||
+        err.message ||
+        "Signup failed";
+      throw new Error(message);
+    }
   };
 
   const logout = () => {

@@ -22,7 +22,7 @@ export default function SignupModal({ closeModal }) {
       closeModal(); // close the modal first
       navigate("/"); // navigate to home after signup
     } catch (err) {
-      alert("Signup failed");
+      alert(err.message || "Signup failed");
     }
   };
 
